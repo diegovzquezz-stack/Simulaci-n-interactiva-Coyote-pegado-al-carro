@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simulación: Coyote pegado al carro</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#121a33;
+      --text:#e7ecff;
+      --muted:#b8c0ff;
+      --good:#20c997;
+      --bad:#ff6b6b;
+      --line:rgba(255,255,255,.1);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:linear-gradient(180deg,#07102a,#050817);
+      color:var(--text);
+    }
+    header{
+      padding:18px 16px;
+      border-bottom:1px solid var(--line);
+    }
+    header h1{
+      margin:0;
+      font-size:18px;
+    }
+    header p{
+      margin:6px 0 0;
+      color:rgba(231,236,255,.75);
+      font-size:13px;
+    }
+    .wrap{
+      max-width:1280px;
+      margin:0 auto;
+      padding:12px;
+      display:grid;
+      grid-template-columns:380px 1fr;
+      gap:12px;
+    }
+    .card{
+      background:rgba(18,26,51,.92);
+      border:1px solid var(--line);
+      border-radius:14px;
+      overflow:hidden;
+    }
+    .card h2{
+      margin:0;
+      padding:12px;
+      font-size:14px;
+      border-bottom:1px solid var(--line);
+    }
+    .controls{
+      padding:12px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .row{
+      display:grid;
+      grid-template-columns:1fr 92px;
+      gap:10px;
+      align-items:center;
+    }
+    label{
+      font-size:12px;
+      color:rgba(231,236,255,.9);
+    }
+    .val{
+      font-size:12px;
+      color:var(--muted);
+      text-align:right;
+      font-variant-numeric:tabular-nums;
+    }
+    input[type="range"]{
+      width:100%;
+    }
+    .readout{
+      padding:12px;
+      display:grid;
+      gap:8px;
+    }
+    .kv{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:8px;
+    }
+    .pill{
+      padding:10px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.035);
+    }
+    .pill .k{
+      font-size:11px;
+      color:rgba(231,236,255,.72);
+    }
+    .pill .v{
+      margin-top:3px;
+      font-size:14px;
+      font-variant-numeric:tabular-nums;
+    }
+    .status{
+      padding:12px;
+      border-top:1px solid var(--line);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .badge{
+      padding:8px 10px;
+      border-radius:999px;
+      font-size:12px;
+      font-weight:700;
+      border:1px solid rgba(255,255,255,.12);
+    }
+    .good{
+      background:rgba(32,201,151,.13);
+      color:var(--good);
+    }
+    .bad{
+      background:rgba(255,107,107,.13);
+      color:var(--bad);
+    }
+    .btns{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+    button{
+      padding:8px 10px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(255,255,255,.05);
+      color:var(--text);
+      cursor:pointer;
+      font-weight:600;
+      font-size:12px;
+    }
+    button:hover{
+      background:rgba(255,255,255,.08);
+    }
+    .hint{
+      color:rgba(231,236,255,.72);
+      font-size:12px;
+      line-height:1.4;
+      padding-top:4px;
+    }
+    canvas{
+      display:block;
+      width:100%;
+      height:100%;
+      background:
+        radial-gradient(900px 400px at 20% 20%, rgba(99,102,241,.09), transparent 70%),
+        linear-gradient(180deg, rgba(255,255,255,.015), rgba(255,255,255,0));
+    }
+    @media (max-width: 980px){
+      .wrap{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Simulación interactiva: Coyote pegado al carro</h1>
+  <p>Modelo: el carro acelera y presiona al coyote contra una pared vertical. La fricción debe sostener su peso.</p>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <h2>Controles</h2>
+    <div class="controls">
+      <div class="row">
+        <label>Coeficiente de fricción μ</label>
+        <div class="val" id="muVal"></div>
+      </div>
+      <input id="mu" type="range" min="0.01" max="1.00" step="0.01" value="0.15" />
+
+      <div class="row">
+        <label>Masa del coyote m<sub>c</sub> (kg)</label>
+        <div class="val" id="mcVal"></div>
+      </div>
+      <input id="mc" type="range" min="10" max="120" step="1" value="50" />
+
+      <div class="row">
+        <label>Masa del carro m<sub>carro</sub> (kg)</label>
+        <div class="val" id="mcarVal"></div>
+      </div>
+      <input id="mcar" type="range" min="200" max="1500" step="10" value="700" />
+
+      <div class="row">
+        <label>Gravedad g (m/s²)</label>
+        <div class="val" id="gVal"></div>
+      </div>
+      <input id="g" type="range" min="1.00" max="12.00" step="0.01" value="9.78" />
+
+      <div class="row">
+        <label>Fuerza del motor F<sub>motor</sub> (N)</label>
+        <div class="val" id="FmotorVal"></div>
+      </div>
+      <input id="Fmotor" type="range" min="0" max="80000" step="50" value="48900" />
+
+      <div class="row">
+        <label>Velocidad de simulación</label>
+        <div class="val" id="simSpeedVal"></div>
+      </div>
+      <input id="simSpeed" type="range" min="0.10" max="3.00" step="0.05" value="1.00" />
+
+      <div class="hint">
+        Ajusta la velocidad para ver mejor el movimiento. Con “Poner al límite” se coloca justo en la condición crítica donde el coyote está a punto de deslizarse.
+      </div>
+    </div>
+
+    <div class="readout">
+      <div class="kv">
+        <div class="pill">
+          <div class="k">Aceleración a (m/s²)</div>
+          <div class="v" id="aOut">—</div>
+        </div>
+        <div class="pill">
+          <div class="k">Fuerza neta del carro (N)</div>
+          <div class="v" id="FnetCarOut">—</div>
+        </div>
+        <div class="pill">
+          <div class="k">Normal sobre el coyote N (N)</div>
+          <div class="v" id="NOut">—</div>
+        </div>
+        <div class="pill">
+          <div class="k">Fricción requerida m<sub>c</sub>g (N)</div>
+          <div class="v" id="freqOut">—</div>
+        </div>
+        <div class="pill">
+          <div class="k">Fricción máxima μN (N)</div>
+          <div class="v" id="fmaxOut">—</div>
+        </div>
+        <div class="pill">
+          <div class="k">Margen μN - m<sub>c</sub>g (N)</div>
+          <div class="v" id="marginOut">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status">
+      <div class="badge" id="statusBadge">—</div>
+      <div class="btns">
+        <button id="setCritical">Poner al límite</button>
+        <button id="toggleRun">Pausar</button>
+        <button id="reset">Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Visualización</h2>
+    <canvas id="c" width="980" height="560"></canvas>
+  </section>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmt = (x, d=2) => Number.isFinite(x) ? x.toFixed(d) : "—";
+  const fmt0 = (x) => Number.isFinite(x) ? Math.round(x).toString() : "—";
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+  const muEl = $("mu");
+  const mcEl = $("mc");
+  const mcarEl = $("mcar");
+  const gEl = $("g");
+  const FmotorEl = $("Fmotor");
+  const simSpeedEl = $("simSpeed");
+
+  const muVal = $("muVal");
+  const mcVal = $("mcVal");
+  const mcarVal = $("mcarVal");
+  const gVal = $("gVal");
+  const FmotorVal = $("FmotorVal");
+  const simSpeedVal = $("simSpeedVal");
+
+  const aOut = $("aOut");
+  const FnetCarOut = $("FnetCarOut");
+  const NOut = $("NOut");
+  const freqOut = $("freqOut");
+  const fmaxOut = $("fmaxOut");
+  const marginOut = $("marginOut");
+  const statusBadge = $("statusBadge");
+
+  const canvas = $("c");
+  const ctx = canvas.getContext("2d");
+
+  let running = true;
+  let t0 = performance.now();
+  let posX = 100;
+  let velX = 0;
+  let roadOffset = 0;
+
+  function readParams(){
+    return {
+      mu: parseFloat(muEl.value),
+      mc: parseFloat(mcEl.value),
+      mcar: parseFloat(mcarEl.value),
+      g: parseFloat(gEl.value),
+      Fmotor: parseFloat(FmotorEl.value),
+      simSpeed: parseFloat(simSpeedEl.value),
+    };
+  }
+
+  function compute(p){
+    const a = p.Fmotor / (p.mcar + p.mc);
+    const N = p.mc * a;
+    const f_req = p.mc * p.g;
+    const f_max = p.mu * N;
+    const margin = f_max - f_req;
+    const Fnet_car = p.mcar * a;
+
+    const a_min = p.g / p.mu;
+    const N_min = p.mc * a_min;
+    const Fmotor_min = (p.mcar + p.mc) * a_min;
+
+    return { a, N, f_req, f_max, margin, Fnet_car, a_min, N_min, Fmotor_min };
+  }
+
+  function updateUI(){
+    const p = readParams();
+    const r = compute(p);
+
+    muVal.textContent = fmt(p.mu, 2);
+    mcVal.textContent = `${fmt0(p.mc)} kg`;
+    mcarVal.textContent = `${fmt0(p.mcar)} kg`;
+    gVal.textContent = fmt(p.g, 2);
+    FmotorVal.textContent = `${fmt0(p.Fmotor)} N`;
+    simSpeedVal.textContent = `${fmt(p.simSpeed,2)}x`;
+
+    aOut.textContent = fmt(r.a, 2);
+    FnetCarOut.textContent = fmt0(r.Fnet_car);
+    NOut.textContent = fmt0(r.N);
+    freqOut.textContent = fmt0(r.f_req);
+    fmaxOut.textContent = fmt0(r.f_max);
+    marginOut.textContent = fmt0(r.margin);
+
+    const stuck = r.margin >= 0;
+    statusBadge.textContent = stuck ? "Se queda pegado" : "Se desliza";
+    statusBadge.className = `badge ${stuck ? "good" : "bad"}`;
+
+    return { p, r, stuck };
+  }
+
+  function arrow(x1, y1, x2, y2, label, color){
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const head = 10;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 7), y2 - head * Math.sin(ang - Math.PI / 7));
+    ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 7), y2 - head * Math.sin(ang + Math.PI / 7));
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.font = "13px system-ui";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(label, x2 + 8, y2 - 6);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r, fill, stroke){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+  }
+
+  function drawWheel(cx, cy, r=22){
+    ctx.save();
+    ctx.fillStyle = "#1d243f";
+    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(255,255,255,.2)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTruck(x, y){
+    ctx.save();
+    ctx.fillStyle = "#f4c542";
+    ctx.strokeStyle = "rgba(0,0,0,.35)";
+    ctx.lineWidth = 2.2;
+
+    roundRect(ctx, x, y, 330, 70, 14, true, true);
+    roundRect(ctx, x + 85, y - 58, 125, 58, 14, true, true);
+
+    ctx.fillStyle = "#9ad0ff";
+    roundRect(ctx, x + 108, y - 48, 58, 38, 8, true, false);
+
+    ctx.fillStyle = "#d7a92c";
+    roundRect(ctx, x + 170, y + 10, 28, 22, 6, true, false);
+
+    ctx.fillStyle = "#c74a4a";
+    roundRect(ctx, x + 8, y + 28, 20, 16, 3, true, false);
+
+    ctx.fillStyle = "#d9dbe4";
+    roundRect(ctx, x + 300, y + 16, 18, 32, 5, true, false);
+
+    ctx.fillStyle = "#70798c";
+    ctx.fillRect(x + 325, y - 84, 16, 154);
+
+    drawWheel(x + 78, y + 78, 22);
+    drawWheel(x + 252, y + 78, 22);
+    ctx.restore();
+  }
+
+  function drawCoyote(x, y, stuck){
+    ctx.save();
+
+    const body = stuck ? "#9a6b3f" : "#b56b5f";
+    const belly = "#d6b07c";
+    const dark = "#53351b";
+    const eye = "#ffffff";
+    const nose = "#1b1b1b";
+
+    // cola
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(x - 28, y + 18);
+    ctx.quadraticCurveTo(x - 55, y + 35, x - 36, y + 60);
+    ctx.stroke();
+
+    // cuerpo
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 22, 24, 36, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // panza
+    ctx.fillStyle = belly;
+    ctx.beginPath();
+    ctx.ellipse(x + 4, y + 28, 12, 22, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // cabeza
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(x + 10, y - 18, 22, 18, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // hocico
+    ctx.fillStyle = belly;
+    ctx.beginPath();
+    ctx.ellipse(x + 24, y - 12, 16, 10, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // nariz
+    ctx.fillStyle = nose;
+    ctx.beginPath();
+    ctx.arc(x + 36, y - 12, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // orejas
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.moveTo(x - 2, y - 28);
+    ctx.lineTo(x + 4, y - 62);
+    ctx.lineTo(x + 15, y - 31);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(x + 12, y - 27);
+    ctx.lineTo(x + 26, y - 60);
+    ctx.lineTo(x + 28, y - 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // ojos
+    ctx.fillStyle = eye;
+    ctx.beginPath();
+    ctx.ellipse(x + 14, y - 20, 5, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 21, y - 21, 5, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#111";
+    ctx.beginPath();
+    ctx.arc(x + 15, y - 19, 1.7, 0, Math.PI * 2);
+    ctx.arc(x + 22, y - 20, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // boca
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 22, y - 3);
+    ctx.quadraticCurveTo(x + 30, y + 2, x + 35, y - 1);
+    ctx.stroke();
+
+    // brazos
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + 6);
+    ctx.lineTo(x - 26, y - 6);
+    ctx.moveTo(x + 2, y + 2);
+    ctx.lineTo(x - 18, y - 14);
+    ctx.stroke();
+
+    // piernas
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + 53);
+    ctx.lineTo(x - 15, y + 82);
+    ctx.moveTo(x + 8, y + 54);
+    ctx.lineTo(x + 2, y + 85);
+    ctx.stroke();
+
+    // manos/patas
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.arc(x - 28, y - 6, 3, 0, Math.PI * 2);
+    ctx.arc(x - 20, y - 14, 3, 0, Math.PI * 2);
+    ctx.arc(x - 15, y + 83, 4, 0, Math.PI * 2);
+    ctx.arc(x + 2, y + 85, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawRoad(offset){
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,.06)";
+    ctx.fillRect(0, 430, canvas.width, 90);
+
+    ctx.strokeStyle = "rgba(255,255,255,.16)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 430);
+    ctx.lineTo(canvas.width, 430);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(255,255,255,.25)";
+    const dashW = 46;
+    const gap = 34;
+    let start = -((offset % (dashW + gap)) + (dashW + gap));
+    for(let x = start; x < canvas.width + 100; x += dashW + gap){
+      ctx.fillRect(x, 474, dashW, 6);
+    }
+    ctx.restore();
+  }
+
+  function draw(state, dt){
+    const { p, r, stuck } = state;
+
+    if (running){
+      const dtScaled = dt * p.simSpeed;
+      velX += r.a * dtScaled;
+      posX += velX * dtScaled * 0.65;
+      roadOffset += velX * dtScaled * 1.5;
+
+      if (posX > canvas.width + 250){
+        posX = -380;
+        velX = 0;
+      }
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // cielo
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, "rgba(15,23,42,.9)");
+    grad.addColorStop(1, "rgba(2,6,23,.95)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // texto info superior
+    ctx.fillStyle = "rgba(231,236,255,.88)";
+    ctx.font = "14px system-ui";
+    ctx.fillText(`Condición: m_c g ≤ μN`, 18, 28);
+    ctx.fillText(`a = F_motor / (m_carro + m_c) = ${fmt(r.a,2)} m/s²`, 18, 50);
+    ctx.fillText(`a_min = g / μ = ${fmt(r.a_min,2)} m/s²`, 18, 72);
+    ctx.fillText(`F_motor,min = (m_carro + m_c) a_min = ${fmt0(r.Fmotor_min)} N`, 18, 94);
+
+    drawRoad(roadOffset);
+
+    const carX = posX;
+    const carY = 330;
+    drawTruck(carX, carY);
+
+    const wallX = carX + 333;
+    const coyX = wallX + 34;
+    const coyY = carY + 18;
+
+    drawCoyote(coyX, coyY, stuck);
+
+    // líneas de referencia
+    ctx.strokeStyle = "rgba(255,255,255,.08)";
+    ctx.beginPath();
+    ctx.moveTo(wallX + 8, 220);
+    ctx.lineTo(wallX + 8, 450);
+    ctx.stroke();
+
+    // flechas
+    const scale = 0.026;
+    const Npx = clamp(r.N * scale, 35, 165);
+    const Wpx = clamp(r.f_req * scale, 35, 130);
+    const fpx = clamp(r.f_max * scale, 35, 130);
+    const FmotorPx = clamp(p.Fmotor * scale * 0.45, 50, 240);
+    const FnetPx = clamp(r.Fnet_car * scale * 0.45, 50, 220);
+
+    arrow(coyX + 5, coyY + 15, coyX + 5 + Npx, coyY + 15, `N = ${fmt0(r.N)} N`, "#f87171");
+    arrow(coyX + 5, coyY + 15, coyX + 5, coyY + 15 - fpx, `μN = ${fmt0(r.f_max)} N`, "#34d399");
+    arrow(coyX + 5, coyY + 15, coyX + 5, coyY + 15 + Wpx, `m_c g = ${fmt0(r.f_req)} N`, "#fbbf24");
+
+    arrow(carX + 145, carY + 110, carX + 145 + FmotorPx, carY + 110, `F_motor = ${fmt0(p.Fmotor)} N`, "#60a5fa");
+    arrow(carX + 145, carY + 145, carX + 145 + FnetPx, carY + 145, `F_neta carro = ${fmt0(r.Fnet_car)} N`, "#c084fc");
+
+    // etiquetas
+    ctx.fillStyle = "rgba(231,236,255,.88)";
+    ctx.font = "13px system-ui";
+    ctx.fillText("Carro", carX + 15, carY - 10);
+    ctx.fillText("Coyote", coyX - 18, coyY - 82);
+
+    // panel lateral
+    ctx.fillStyle = "rgba(255,255,255,.05)";
+    roundRect(ctx, canvas.width - 270, 20, 240, 138, 12, true, false);
+    ctx.fillStyle = "rgba(231,236,255,.88)";
+    ctx.font = "14px system-ui";
+    ctx.fillText("Resumen", canvas.width - 245, 45);
+    ctx.font = "13px system-ui";
+    ctx.fillText(`μ = ${fmt(p.mu,2)}`, canvas.width - 245, 70);
+    ctx.fillText(`m_c = ${fmt0(p.mc)} kg`, canvas.width - 245, 92);
+    ctx.fillText(`m_carro = ${fmt0(p.mcar)} kg`, canvas.width - 245, 114);
+    ctx.fillText(`g = ${fmt(p.g,2)} m/s²`, canvas.width - 245, 136);
+
+    if (!stuck){
+      ctx.fillStyle = "rgba(255,107,107,.9)";
+      ctx.font = "bold 14px system-ui";
+      ctx.fillText("El coyote se desliza", canvas.width - 245, 178);
+    } else {
+      ctx.fillStyle = "rgba(52,211,153,.9)";
+      ctx.font = "bold 14px system-ui";
+      ctx.fillText("El coyote se queda pegado", canvas.width - 245, 178);
+    }
+  }
+
+  $("reset").addEventListener("click", () => {
+    muEl.value = "0.15";
+    mcEl.value = "50";
+    mcarEl.value = "700";
+    gEl.value = "9.78";
+    FmotorEl.value = "48900";
+    simSpeedEl.value = "1.00";
+    posX = 100;
+    velX = 0;
+    roadOffset = 0;
+    running = true;
+    $("toggleRun").textContent = "Pausar";
+    updateUI();
+  });
+
+  $("setCritical").addEventListener("click", () => {
+    const p = readParams();
+    const a_min = p.g / p.mu;
+    const Fmotor_min = (p.mcar + p.mc) * a_min;
+    FmotorEl.value = String(Math.round(Fmotor_min / 50) * 50);
+    updateUI();
+  });
+
+  $("toggleRun").addEventListener("click", () => {
+    running = !running;
+    $("toggleRun").textContent = running ? "Pausar" : "Reanudar";
+  });
+
+  [muEl, mcEl, mcarEl, gEl, FmotorEl, simSpeedEl].forEach(el => {
+    el.addEventListener("input", updateUI);
+  });
+
+  function loop(now){
+    const dt = Math.min(0.05, (now - t0) / 1000);
+    t0 = now;
+    const state = updateUI();
+    draw(state, dt);
+    requestAnimationFrame(loop);
+  }
+
+  updateUI();
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
